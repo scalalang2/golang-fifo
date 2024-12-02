@@ -110,6 +110,21 @@ func TestLen(t *testing.T) {
 	cache.Close()
 }
 
+func TestEvictConcurrentWithLen(t *testing.T) {
+	cache := New[int, int](1, noEvictionTTL)
+	defer cache.Close()
+
+	cache.Set(1, 1)
+	cache.Set(2, 2) // Evict the first entry while Set holds the lock.
+
+	var reader sync.WaitGroup
+	reader.Go(func() { cache.Len() })
+	cache.Evict()
+	reader.Wait()
+
+	assert.Equal(t, 0, cache.Len())
+}
+
 func TestPurge(t *testing.T) {
 	cache := New[int, int](10, noEvictionTTL)
 	cache.Set(1, 1)

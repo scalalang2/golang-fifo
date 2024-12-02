@@ -174,6 +174,8 @@ func (s *Sieve[K, V]) Peek(key K) (value V, ok bool) {
 	return
 }
 
+// SetOnEvicted sets a callback that runs with the cache mutex held.
+// The callback must not call methods on the same cache.
 func (s *Sieve[K, V]) SetOnEvicted(callback types.OnEvictCallback[K, V]) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -225,7 +227,20 @@ func (s *Sieve[K, V]) removeEntry(e *entry[K, V], reason types.EvictReason) {
 	delete(s.items, e.key)
 }
 
+// Evict removes one entry according to the SIEVE policy if the cache is nonempty.
+func (s *Sieve[K, V]) Evict() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	s.evict()
+}
+
+// evict requires s.mu to be held.
 func (s *Sieve[K, V]) evict() {
+	if s.ll.Len() == 0 {
+		return
+	}
+
 	o := s.hand
 	// if o is nil, then assign it to the tail element in the list
 	if o == nil {
